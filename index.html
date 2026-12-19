@@ -76,7 +76,7 @@
     <b>貼上帳本網址（只要一次）</b>
     <ol>
       <li>在 LINE 群組打「帳本」</li>
-      <li>長按「記帳網頁」下面的網址 →「拷貝」</li>
+      <li>長按機器人回的網址 →「拷貝」</li>
       <li>貼在下面，按「開始」</li>
     </ol>
     <textarea id="link" placeholder="在這裡貼上網址" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
@@ -135,7 +135,10 @@
 
   $('peek').onclick = function () { open(url); };
   $('go').onclick = function () {
-    var m = $('link').value.match(RE);
+    // accepts the Google link itself or the 「帳本」 reply link that carries it after the #
+    var text = $('link').value;
+    try { text = decodeURIComponent(text); } catch (e) {}
+    var m = text.match(RE);
     if (!m) { $('err').textContent = '這不是帳本網址，請在 LINE 打「帳本」重新拷貝'; return; }
     store(m[0]);
     if (standalone) { open(m[0]); return; }
