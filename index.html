@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>記帳本</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="記帳本">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#FFF9F0">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="apple-touch-icon.png">
+<!-- No web manifest on purpose: without one, iOS saves the current address (with the ledger link
+     in its #hash) as the home-screen app, so the app opens the ledger with nothing to paste. -->
+<style>
+  :root { --bg:#FFF9F0; --card:#FFFFFF; --ink:#2F4565; --soft:#6B7A93; --brand:#5C86C2; --line:#EADFCF; --ok:#4FA894; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#1C2130; --card:#262C3E; --ink:#E8EEF8; --soft:#A3AEC4; --brand:#A9C8EE; --line:#353D54; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+    font: 16px/1.6 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; }
+  /* the ledger fills the screen; keep it clear of the iPhone home bar */
+  #app { position: fixed; inset: 0; padding-bottom: env(safe-area-inset-bottom); }
+  #app { display: flex; flex-direction: column; }
+  #app iframe { width: 100%; flex: 1; border: 0; display: block; background: var(--bg); }
+  #hint { display: flex; align-items: center; gap: 10px; padding: calc(env(safe-area-inset-top) + 8px) 12px 8px;
+    background: var(--card); border-bottom: 1px solid var(--line); font-size: 14px; }
+  #hint img { width: 30px; height: 30px; border-radius: 8px; }
+  #hint span { flex: 1; }
+  #hint button { width: auto; padding: 4px 10px; background: transparent; color: var(--soft); font-size: 18px; }
+  #setup { max-width: 420px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 36px) 22px 40px; text-align: center; }
+  #setup img { width: 96px; height: 96px; border-radius: 24px; box-shadow: 0 6px 20px rgba(47,69,101,.15); }
+  h1 { font-size: 24px; margin: 14px 0 4px; }
+  .sub { color: var(--soft); margin: 0 0 22px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 18px; text-align: left; margin-bottom: 16px; }
+  .card b { display: block; margin-bottom: 6px; }
+  .ok { color: var(--ok); font-weight: 700; margin: 0 0 16px; }
+  ol { margin: 0; padding-left: 22px; }
+  li { margin: 4px 0; }
+  textarea { width: 100%; min-height: 86px; border: 2px solid var(--line); border-radius: 14px; padding: 12px;
+    font: 15px/1.4 inherit; background: var(--bg); color: var(--ink); resize: none; margin: 8px 0 12px; }
+  button { width: 100%; border: 0; border-radius: 16px; padding: 14px; font: 700 17px inherit; background: var(--brand); color: #fff; }
+  button.ghost { background: transparent; color: var(--brand); border: 2px solid var(--line); margin-top: 4px; }
+  @media (prefers-color-scheme: dark) { button:not(.ghost) { color: #1C2130; } }
+  .err { color: #D9607A; min-height: 1.5em; margin: 0 0 8px; font-size: 14px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div id="app" hidden>
+  <div id="hint" hidden><img src="apple-touch-icon.png" alt=""><span>放主畫面：分享 → 加入主畫面</span><button id="hideHint" aria-label="關閉">✕</button></div>
+  <iframe id="frame" title="我們的記帳本"></iframe>
+</div>
+
+<div id="setup" hidden>
+  <img src="apple-touch-icon.png" alt="">
+  <h1>我們的記帳本</h1>
+  <p class="sub">Arthur &amp; Una 的帳本</p>
+  <p class="ok" id="got" hidden>✅ 已拿到帳本網址</p>
+
+  <div class="card" id="install" hidden>
+    <b>加到主畫面</b>
+    <ol>
+      <li>按 Safari 下方的「分享」（方框加箭頭）</li>
+      <li>選「加入主畫面」，有「以網頁 App 打開」就打開</li>
+      <li>按「新增」，之後點主畫面的貓咪圖示就是帳本</li>
+    </ol>
+  </div>
+  <button class="ghost" id="peek" hidden>先在這裡看帳本</button>
+
+  <div class="card" id="paste" hidden>
+    <b>貼上帳本網址（只要一次）</b>
+    <ol>
+      <li>在 LINE 群組打「帳本」</li>
+      <li>長按「記帳網頁」下面的網址 →「拷貝」</li>
+      <li>貼在下面，按「開始」</li>
+    </ol>
+    <textarea id="link" placeholder="在這裡貼上網址" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+    <p class="err" id="err"></p>
+    <button id="go">開始</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  var KEY = 'ledger.url';
+  // only an Apps Script web-app address that carries the ledger key is accepted
+  var RE = /https:\/\/script\.google\.com\/(?:a\/[^\/\s]+\/)?macros\/s\/[\w-]+\/(?:exec|dev)\?[^\s#]*key=[\w-]+[^\s#]*/;
+  var standalone = window.navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  var $ = function (id) { return document.getElementById(id); };
+
+  function store(url) { try { localStorage.setItem(KEY, url); } catch (e) {} }
+  function open(url) {
+    $('setup').hidden = true;
+    $('app').hidden = false;
+    $('frame').src = url;
+  }
+
+  // 1) the link handed over in the address (#...), from the LINE 「帳本」 reply
+  var fromHash = null;
+  if (location.hash.length > 1) {
+    var h = location.hash.slice(1);
+    try { h = decodeURIComponent(h); } catch (e) {}
+    if (h === 'reset') { try { localStorage.removeItem(KEY); } catch (e) {} history.replaceState(null, '', location.pathname); }
+    else { var m = h.match(RE); if (m) fromHash = m[0]; }
+  }
+  // 2) the link remembered from an earlier visit
+  var saved = null;
+  try { saved = localStorage.getItem(KEY); } catch (e) {}
+  if (saved && !RE.test(saved)) saved = null;
+  var url = fromHash || saved;
+  if (url) store(url);
+
+  $('hideHint').onclick = function () { $('hint').hidden = true; };
+  if (url) {
+    // straight into the ledger; in Safari, also a small bar on how to add it to the home screen
+    $('hint').hidden = standalone || !/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
+    open(url);
+    return;
+  }
+
+  $('setup').hidden = false;
+  if (standalone) {
+    $('paste').hidden = false;          // opened from the home screen without a link: paste once
+  } else {
+    $('install').hidden = false;        // in Safari: add to the home screen (keep the #link in the address)
+    $('got').hidden = !url;
+    $('peek').hidden = !url;
+    $('paste').hidden = !!url;
+  }
+
+  $('peek').onclick = function () { open(url); };
+  $('go').onclick = function () {
+    var m = $('link').value.match(RE);
+    if (!m) { $('err').textContent = '這不是帳本網址，請在 LINE 打「帳本」重新拷貝'; return; }
+    store(m[0]);
+    if (standalone) { open(m[0]); return; }
+    // in Safari: put the link in the address so 「加入主畫面」 carries it into the app
+    location.replace(location.pathname + '#' + encodeURIComponent(m[0]));
+    location.reload();
+  };
+})();
+</script>
+</body>
+</html>
