@@ -89,7 +89,7 @@
 (function () {
   var KEY = 'ledger.url';
   // only an Apps Script web-app address that carries the ledger key is accepted
-  var RE = /https:\/\/script\.google\.com\/(?:a\/[^\/\s]+\/)?macros\/s\/[\w-]+\/(?:exec|dev)\?[^\s#]*key=[\w-]+[^\s#]*/;
+  var RE = /https:\/\/script\.google\.com\/(?:a\/[^\/\s]+\/)?macros\/s\/(?:AKfycbwBDD_VvEmI3-MpUCZcdKd-g_gSoKq-G27GyNAoEpGs5fLrmj4CMr6davEEpS05WkXz|AKfycbwck0tbjt3zPoMgGRtcAcMT86dKPaDyN7ArUsfJKdk)\/(?:exec|dev)\?[^\s#]*key=[\w-]+[^\s#]*/;
   var standalone = window.navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
   var $ = function (id) { return document.getElementById(id); };
 
