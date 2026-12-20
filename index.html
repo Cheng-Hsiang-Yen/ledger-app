@@ -16,10 +16,8 @@
 <!-- No web manifest on purpose: without one, iOS saves the current address (with the ledger link
      in its #hash) as the home-screen app, so the app opens the ledger with nothing to paste. -->
 <style>
-  :root { --bg:#FFF9F0; --card:#FFFFFF; --ink:#2F4565; --soft:#6B7A93; --brand:#5C86C2; --line:#EADFCF; --ok:#4FA894; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg:#1C2130; --card:#262C3E; --ink:#E8EEF8; --soft:#A3AEC4; --brand:#A9C8EE; --line:#353D54; }
-  }
+  /* always light, like the ledger (v2.1.0): no dark flash while the ledger loads */
+  :root { --bg:#FFF9F0; --card:#FFFFFF; --ink:#2F4565; --soft:#6B7A93; --brand:#5C86C2; --line:#EADFCF; --ok:#4FA894; color-scheme: light; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
     font: 16px/1.6 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; }
@@ -45,7 +43,6 @@
     font: 15px/1.4 inherit; background: var(--bg); color: var(--ink); resize: none; margin: 8px 0 12px; }
   button { width: 100%; border: 0; border-radius: 16px; padding: 14px; font: 700 17px inherit; background: var(--brand); color: #fff; }
   button.ghost { background: transparent; color: var(--brand); border: 2px solid var(--line); margin-top: 4px; }
-  @media (prefers-color-scheme: dark) { button:not(.ghost) { color: #1C2130; } }
   .err { color: #D9607A; min-height: 1.5em; margin: 0 0 8px; font-size: 14px; }
   [hidden] { display: none !important; }
 </style>
